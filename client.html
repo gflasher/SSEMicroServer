@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SSE Test Client</title>
+    <style>
+        body { font-family: sans-serif; }
+        #messages { list-style-type: none; padding: 0; }
+        #messages li { border: 1px solid #ccc; margin-bottom: 5px; padding: 10px; border-radius: 5px; }
+        .status { font-style: italic; color: #888; }
+        .error { font-style: italic; color: red; }
+        .message { color: #333; }
+        .connected { font-style: italic; color: green; }
+    </style>
+</head>
+<body>
+
+    <h1>Server-Sent Events Test Client</h1>
+    <p>Connection Status: <span id="status" class="status">Connecting...</span></p>
+    <ul id="messages"></ul>
+
+    <hr>
+
+    <h2>Send a Message</h2>
+    <form id="messageForm">
+        <input type="text" id="messageText" placeholder="Enter message to broadcast" size="50" required>
+        <button type="submit">Send</button>
+    </form>
+    <p id="formStatus"></p>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const statusEl = document.getElementById('status');
+            const messagesEl = document.getElementById('messages');
+
+            function addMessage(text, type = 'message') {
+                const li = document.createElement('li');
+                li.textContent = text;
+                li.className = type;
+                messagesEl.appendChild(li);
+            }
+
+            const evtSource = new EventSource('sse');
+
+            evtSource.onopen = function() {
+                statusEl.textContent = 'Connected';
+                statusEl.className = 'status connected';
+                console.log('Connection to server opened.');
+            };
+
+            // Default message handler
+            evtSource.onmessage = function(event) {
+                console.log('Message received:', event.data);
+                addMessage('Received: ' + event.data);
+            };
+
+            // Custom 'connected' event handler
+            evtSource.addEventListener('connected', function(event) {
+                console.log('Connected event received:', event.data);
+                addMessage(event.data, 'connected');
+            });
+
+            evtSource.onerror = function(err) {
+                statusEl.textContent = 'Error (see console)';
+                statusEl.className = 'status error';
+                console.error('EventSource failed:', err);
+                evtSource.close();
+            };
+
+            // Handle the message sending form
+            const messageForm = document.getElementById('messageForm');
+            const messageText = document.getElementById('messageText');
+            const formStatus = document.getElementById('formStatus');
+
+            messageForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                formStatus.textContent = 'Sending...';
+
+                fetch('notify', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=UTF-8'
+                    },
+                    body: messageText.value
+                })
+                .then(response => {
+                    if (response.ok) {
+                        formStatus.textContent = `Message sent! Status: ${response.status}`;
+                        messageText.value = '';
+                    } else {
+                        formStatus.textContent = `Error: ${response.status} ${response.statusText}`;
+                    }
+                })
+                .catch(error => {
+                    formStatus.textContent = `Failed to send message: ${error}`;
+                    console.error('Fetch error:', error);
+                });
+            });
+        });
+    </script>
+
+</body>
+</html>
